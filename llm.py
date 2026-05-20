@@ -112,6 +112,7 @@ CLAUSES:
 
 
 def _post_to_ollama(prompt: str, num_predict: int = 4096) -> str:
+    # Keep all Ollama request settings and error handling in one place instead of repeating them.
     payload = {
         "model": MODEL,
         "prompt": prompt,
@@ -141,6 +142,7 @@ def _post_to_ollama(prompt: str, num_predict: int = 4096) -> str:
 
 
 def parse_llm_response(raw: str) -> Dict[str, Any]:
+    # Models do not always return perfect JSON, so strip wrappers and try a small repair before failing.
     raw = raw.strip()
     raw = re.sub(r"^```(?:json)?\s*", "", raw, flags=re.MULTILINE)
     raw = re.sub(r"\s*```\s*$", "", raw, flags=re.MULTILINE)
@@ -170,10 +172,12 @@ def parse_llm_response(raw: str) -> Dict[str, Any]:
 
 
 def _call_json_prompt(prompt: str, num_predict: int = 4096) -> Dict[str, Any]:
+    # Convenience wrapper for prompts where the expected output is a single JSON object.
     return parse_llm_response(_post_to_ollama(prompt, num_predict=num_predict))
 
 
 def _strip_code_fences(raw: str) -> str:
+    # Some models still wrap JSON in markdown fences, so remove them before parsing.
     raw = raw.strip()
     raw = re.sub(r"^```(?:json)?\s*", "", raw, flags=re.MULTILINE)
     raw = re.sub(r"\s*```\s*$", "", raw, flags=re.MULTILINE)
@@ -181,6 +185,7 @@ def _strip_code_fences(raw: str) -> str:
 
 
 def _extract_json_objects(raw: str) -> List[Dict[str, Any]]:
+    # Clause responses sometimes come back as several JSON fragments; collect any valid objects we can find.
     objects: List[Dict[str, Any]] = []
     depth = 0
     start_index = -1
@@ -223,6 +228,7 @@ def _extract_json_objects(raw: str) -> List[Dict[str, Any]]:
 
 
 def _parse_clause_batch_response(raw: str) -> Dict[str, Any]:
+    # Clause batches are the noisiest responses, so parsing here is intentionally more forgiving.
     cleaned = _strip_code_fences(raw)
 
     try:
@@ -245,6 +251,7 @@ def _parse_clause_batch_response(raw: str) -> Dict[str, Any]:
 
 
 def extract_attributes(contract_text: str) -> Dict[str, Any]:
+    # Extract attributes from each text chunk and merge them into one contract-level result.
     chunks = chunk_text(contract_text, max_chars=7000)
     if not chunks:
         return {"contract_type": "Unknown", "attributes": {}}
@@ -264,10 +271,12 @@ def extract_attributes(contract_text: str) -> Dict[str, Any]:
 
 
 def _batch_clauses(clauses: List[Dict[str, str]], batch_size: int = 4) -> List[List[Dict[str, str]]]:
+    # Smaller clause batches are usually more stable than asking the model to analyze the whole contract at once.
     return [clauses[i:i + batch_size] for i in range(0, len(clauses), batch_size)]
 
 
 def extract_clause_insights(clauses: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+    # Ask the model to enrich each clause with a summary, category, obligations, and risk flags.
     if not clauses:
         return []
 
@@ -326,6 +335,7 @@ def _clean_role(role: str) -> str:
 
 
 def _extract_parties_from_text(contract_text: str) -> Dict[str, str]:
+    # Contracts often introduce parties near the top, so use a rule-based pass there to fill common fields.
     intro_text = contract_text[:4000].replace("\n", " ")
     intro_text = re.sub(r"\s+", " ", intro_text)
     between_match = re.search(r"\bbetween\b[:\s]*", intro_text, flags=re.IGNORECASE)
@@ -384,6 +394,7 @@ def _extract_parties_from_text(contract_text: str) -> Dict[str, str]:
 
 
 def _merge_party_attributes(attributes: Dict[str, str], contract_text: str) -> Dict[str, str]:
+    # Only use regex-extracted party details to fill gaps; keep model values when they already exist.
     merged = dict(attributes)
     for key, value in _extract_parties_from_text(contract_text).items():
         if value and not merged.get(key):
@@ -392,6 +403,7 @@ def _merge_party_attributes(attributes: Dict[str, str], contract_text: str) -> D
 
 
 def extract_contract_data(contract_text: str, clauses: List[Dict[str, str]]) -> Dict[str, Any]:
+    # This combines the two AI passes: one over the contract text, one over the clause list.
     attributes_result = extract_attributes(contract_text)
     normalized_attributes = _normalize_attributes(attributes_result.get("attributes", {}))
     merged_attributes = _merge_party_attributes(normalized_attributes, contract_text)
@@ -404,6 +416,7 @@ def extract_contract_data(contract_text: str, clauses: List[Dict[str, str]]) -> 
 
 
 def _normalize_attributes(attributes: Any) -> Dict[str, str]:
+    # Normalize model-generated keys into a predictable snake_case shape before export.
     if not isinstance(attributes, dict):
         return {}
 
@@ -425,6 +438,7 @@ def _normalize_clause_number(value: Any, fallback: str) -> str:
 
 
 def validate_and_fill(data: Dict[str, Any], source_clauses: List[Dict[str, str]] | None = None) -> Dict[str, Any]:
+    # Clean up model output and make sure source clauses are still present even if the model skipped some.
     if not isinstance(data, dict):
         data = {}
 

@@ -80,6 +80,7 @@ MOCK_RESPONSE: Dict[str, Any] = {
 
 
 def _safe_print(message: str) -> None:
+    # Some Windows terminals choke on a few banner characters, so fall back to ASCII if needed.
     try:
         print(message)
     except UnicodeEncodeError:
@@ -88,6 +89,7 @@ def _safe_print(message: str) -> None:
 
 
 def print_banner() -> None:
+    # Small CLI header so manual runs are easier to scan.
     _safe_print("\n" + "=" * 58)
     _safe_print("  Legal Contract Extraction Pipeline")
     _safe_print("  AI-powered extraction for Word contracts")
@@ -95,6 +97,7 @@ def print_banner() -> None:
 
 
 def _summarize_prepared_contract(prepared_contract: Dict[str, Any]) -> None:
+    # Show what preprocessing produced before we spend time on the LLM stage.
     text = prepared_contract["text"]
     clauses = prepared_contract["clauses"]
     _safe_print(f"  OK  {len(text.split())} words / {len(text)} chars extracted")
@@ -102,6 +105,7 @@ def _summarize_prepared_contract(prepared_contract: Dict[str, Any]) -> None:
 
 
 def run(docx_path: str, output_path: str, use_mock: bool = False) -> Dict[str, Any]:
+    # This is the main pipeline: preprocess the contract, run extraction, normalize it, then export.
     t0 = time.time()
     filename = Path(docx_path).name
 
@@ -149,6 +153,7 @@ def run(docx_path: str, output_path: str, use_mock: bool = False) -> Dict[str, A
 
 
 def main() -> None:
+    # CLI wrapper around a single document run, with optional JSON output for debugging/integration.
     parser = argparse.ArgumentParser(
         description="Extract attributes and clauses from Word contracts into Excel."
     )

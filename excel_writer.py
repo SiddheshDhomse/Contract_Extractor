@@ -23,11 +23,13 @@ HIGH_RISK_CATEGORIES = {"Termination", "Liability", "Prohibited Acts", "Indemnit
 
 
 def _border(color=MID_GRAY, style="thin"):
+    # Shared border style used across all sheets.
     side = Side(style=style, color=color)
     return Border(left=side, right=side, top=side, bottom=side)
 
 
 def _hdr(cell, text, bg=NAVY, fg=WHITE, size=10, bold=True):
+    # Write a styled header cell so each sheet uses the same look.
     cell.value = text
     cell.font = Font(name="Arial", bold=bold, color=fg, size=size)
     cell.fill = PatternFill("solid", fgColor=bg)
@@ -36,6 +38,7 @@ def _hdr(cell, text, bg=NAVY, fg=WHITE, size=10, bold=True):
 
 
 def _cell(cell, value, bg=WHITE, bold=False, wrap=True, align="left", size=9, color="000000"):
+    # Write one normal data cell with consistent formatting.
     cell.value = value
     cell.font = Font(name="Arial", bold=bold, color=color, size=size)
     cell.fill = PatternFill("solid", fgColor=bg)
@@ -44,6 +47,7 @@ def _cell(cell, value, bg=WHITE, bold=False, wrap=True, align="left", size=9, co
 
 
 def _list_str(items: Any, bullet: str = "- ") -> str:
+    # Excel cells need strings, so join list values into a readable multi-line block.
     if not items:
         return ""
     if isinstance(items, list):
@@ -52,6 +56,7 @@ def _list_str(items: Any, bullet: str = "- ") -> str:
 
 
 def _write_attributes(ws, attributes: Dict[str, Any], contract_type: str, source: str):
+    # The attributes sheet is a simple key/value view of the extracted contract facts.
     ws.title = "Attributes"
     ws.freeze_panes = "A2"
     ws.column_dimensions["A"].width = 32
@@ -87,6 +92,7 @@ CLAUSE_COLS = [
 
 
 def _write_clauses(ws, clauses: List[Dict[str, Any]]):
+    # The clauses sheet keeps the model output next to the original clause text for review.
     ws.title = "Clauses"
     ws.freeze_panes = "A2"
 
@@ -129,6 +135,7 @@ def _write_clauses(ws, clauses: List[Dict[str, Any]]):
 
 
 def _write_summary(ws, data: Dict[str, Any], source: str):
+    # The summary sheet gives a quick top-level view of what was extracted.
     ws.title = "Summary"
     ws.column_dimensions["A"].width = 30
     ws.column_dimensions["B"].width = 52
@@ -163,6 +170,7 @@ def _write_summary(ws, data: Dict[str, Any], source: str):
 
 
 def write_excel(data: Dict[str, Any], output_path: str, source_filename: str = "") -> str:
+    # Create the workbook, populate all sheets, and save the final Excel output.
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
     wb = Workbook()

@@ -28,6 +28,7 @@ def _cell_text(cell) -> str:
 
 
 def _table_to_text(table) -> str:
+    # Turn each Word table row into plain text so table content is not lost before LLM processing.
     rows = []
     for row in table.rows:
         cells = [_cell_text(c) for c in row.cells]
@@ -98,6 +99,7 @@ def _safe_rmdir(path: str) -> None:
 
 
 def resolve_word_path(filepath: str) -> str:
+    # The rest of the code expects a `.docx`, so convert legacy `.doc` files up front.
     ext = Path(filepath).suffix.lower()
     if ext == ".docx":
         return filepath
@@ -112,6 +114,7 @@ def _paragraph_style_name(child) -> str:
 
 
 def _extract_lines(doc: Document) -> List[str]:
+    # Read the document in order and keep both paragraphs and tables in the final text stream.
     lines: List[str] = []
     body = doc.element.body
 
@@ -145,12 +148,14 @@ def _extract_lines(doc: Document) -> List[str]:
 
 
 def _clean_text(text: str) -> str:
+    # Clean up spacing noise without flattening the contract into one unreadable block.
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
 
 def extract_text(filepath: str) -> str:
+    # Build one cleaned text version of the contract that later steps can split and chunk.
     resolved_path = resolve_word_path(filepath)
     doc = Document(resolved_path)
     return _clean_text("\n".join(_extract_lines(doc)))
@@ -176,6 +181,7 @@ def split_into_clauses(text: str) -> List[Dict[str, str]]:
     """
     Turn cleaned contract text into deterministic clause blocks.
     """
+    # Split the contract into clause-sized blocks first; this gives the LLM much cleaner inputs.
     clauses: List[Dict[str, str]] = []
     current: Optional[Dict[str, Any]] = None
     pending_number: Optional[str] = None
@@ -251,6 +257,7 @@ def split_into_clauses(text: str) -> List[Dict[str, str]]:
 
 
 def prepare_contract(filepath: str) -> Dict[str, Any]:
+    # Preprocessing returns both the full cleaned text and the clause list because later stages need both.
     text = extract_text(filepath)
     clauses = split_into_clauses(text)
     return {"text": text, "clauses": clauses}
@@ -260,6 +267,7 @@ def chunk_text(text: str, max_chars: int = 7000) -> List[str]:
     """
     Chunk long contracts on paragraph boundaries for map-style extraction.
     """
+    # Chunk on paragraph boundaries where possible so related content stays together.
     paragraphs = [part.strip() for part in text.split("\n\n") if part.strip()]
     if not paragraphs:
         return [text] if text else []
@@ -294,6 +302,7 @@ def chunk_text(text: str, max_chars: int = 7000) -> List[str]:
 
 
 def truncate_for_llm(text: str, max_chars: int = 16000) -> str:
+    # If text is too long for a prompt, keep the beginning and end since both often contain key facts.
     if len(text) <= max_chars:
         return text
 
